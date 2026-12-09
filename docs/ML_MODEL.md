@@ -28,6 +28,28 @@ counters start again.
 Code: `lib/services/classifier/ecg_preprocessing.dart`, `ecg_model.dart`, `ecg_ml_classifier.dart`;
 loading in `lib/providers/ml_providers.dart`; live numbers in Settings (ECG model diagnostics card).
 
+## Combined mode: ECG model + rules (recommended)
+
+Settings > Classifier source offers two ECG options:
+
+* **ECG model + rules** (`FusedClassifier`): the model judges the ECG, the rule classifier judges heart rate,
+  SpO2, motion, falls and electrode state, and the shown level is the **worse of the two**.
+* **ECG model only**: the model decides alone; heart rate, SpO2, motion and falls are ignored (the rules are used
+  only while the model warms up or is missing).
+
+Fusion rules:
+
+| Situation | Result |
+|---|---|
+| Model not running (loading, first 10 s, no ECG) | Rules decide alone |
+| Model alert and strong movement (activity >= 0.6) | Model alert is lowered one step (warning -> normal, emergency -> warning), reason "possible motion artifact" |
+| Low SpO2 / abnormal heart rate / fall from the rules | Never lowered by movement of the model; they stay in the result |
+| Recent fall (within 60 s) and an abnormal ECG result | Emergency |
+| Fall alone | Warning (rules) |
+
+Note that the rules also analyse the ECG themselves (flatline, chaotic, irregular), so in this mode a rule-based
+ECG finding can raise the level even when the model says normal. The reasons list says which source found what.
+
 ## Checked against the Python reference
 
 * `reference_inference.py` run on `test_vectors.json`: normal, warning, emergency, matching the expected probabilities.

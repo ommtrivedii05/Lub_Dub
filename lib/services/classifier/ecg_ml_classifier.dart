@@ -83,6 +83,9 @@ class EcgMlClassifier implements RiskClassifier {
   @override
   String get id => 'ml';
 
+  /// What the model is doing now (current as of the last [assess] call).
+  MlStatus get status => _snap.status;
+
   @override
   RiskAssessment assess(VitalsWindow window) {
     if (window.isEmpty) return const RiskAssessment.normal();

@@ -201,7 +201,8 @@ class AppStrings {
   static const classifierSource = 'Classifier source';
   static const classifierDevice = 'Device label (ESP32)';
   static const classifierRules = 'Rule based';
-  static const classifierMl = 'ECG model (ONNX, on the phone)';
+  static const classifierMl = 'ECG model only (ONNX, on the phone)';
+  static const classifierMlRules = 'ECG model + rules (heart rate, SpO2, motion, falls)';
   static const esp32Connection = 'ESP32 connection';
   static const theme = 'Theme';
   static const themeSystem = 'System';

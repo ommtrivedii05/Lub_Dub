@@ -151,13 +151,18 @@ class SettingsScreen extends ConsumerWidget {
                   title: Text(AppStrings.classifierDevice),
                 ),
                 RadioListTile<ClassifierSource>(
+                  value: ClassifierSource.mlRules,
+                  title: Text(AppStrings.classifierMlRules),
+                ),
+                RadioListTile<ClassifierSource>(
                   value: ClassifierSource.ml,
                   title: Text(AppStrings.classifierMl),
                 ),
               ]),
             ),
           ),
-          if (s.classifier == ClassifierSource.ml) const MlDiagnosticsCard(),
+          if (s.classifier == ClassifierSource.ml || s.classifier == ClassifierSource.mlRules)
+            const MlDiagnosticsCard(),
           const SectionHeader('Device'),
           Card(
             child: Column(children: [
