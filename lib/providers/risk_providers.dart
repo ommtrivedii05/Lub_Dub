@@ -4,7 +4,8 @@ import '../data/models/risk_assessment.dart';
 import '../services/classifier/device_label_classifier.dart';
 import '../services/classifier/risk_classifier.dart';
 import '../services/classifier/rule_based_classifier.dart';
-import '../services/classifier/tflite_classifier.dart';
+import '../services/classifier/ecg_ml_classifier.dart';
+import 'ml_providers.dart';
 import 'alert_providers.dart';
 import 'settings_providers.dart';
 
@@ -17,8 +18,14 @@ final classifierProvider = Provider<RiskClassifier>((ref) {
       return DeviceLabelClassifier();
     case ClassifierSource.rules:
       return rules;
-    case ClassifierSource.tflite:
-      return TfliteClassifier(fallback: rules);
+    case ClassifierSource.ml:
+      final runtime = ref.watch(ecgMlRuntimeProvider).valueOrNull;
+      return EcgMlClassifier(
+        model: runtime?.model,
+        preprocessor: runtime?.preprocessor,
+        fallback: rules,
+        diagnostics: ref.read(mlDiagnosticsProvider),
+      );
   }
 });
 
