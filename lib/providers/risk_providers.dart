@@ -5,6 +5,7 @@ import '../services/classifier/device_label_classifier.dart';
 import '../services/classifier/risk_classifier.dart';
 import '../services/classifier/rule_based_classifier.dart';
 import '../services/classifier/ecg_ml_classifier.dart';
+import '../services/classifier/fused_classifier.dart';
 import 'ml_providers.dart';
 import 'alert_providers.dart';
 import 'settings_providers.dart';
@@ -19,13 +20,17 @@ final classifierProvider = Provider<RiskClassifier>((ref) {
     case ClassifierSource.rules:
       return rules;
     case ClassifierSource.ml:
+    case ClassifierSource.mlRules:
       final runtime = ref.watch(ecgMlRuntimeProvider).valueOrNull;
-      return EcgMlClassifier(
+      final ml = EcgMlClassifier(
         model: runtime?.model,
         preprocessor: runtime?.preprocessor,
         fallback: rules,
         diagnostics: ref.read(mlDiagnosticsProvider),
       );
+      return settings.classifier == ClassifierSource.mlRules
+          ? FusedClassifier(ml: ml, rules: rules)
+          : ml;
   }
 });
 
