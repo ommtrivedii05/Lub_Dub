@@ -203,6 +203,8 @@ class MockDeviceSource implements DeviceSource {
   DeviceConnectionState get connectionState => _state;
   @override
   String? get lastError => null;
+  @override
+  LinkStats get stats => LinkStats.empty;
 
   void setScenario(SimScenario s) {
     _scenario = s;

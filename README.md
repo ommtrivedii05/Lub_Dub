@@ -11,7 +11,8 @@ flutter pub get
 flutter run                 # a connected Android/iOS device or emulator
 flutter run -d chrome       # quick preview in a browser (alarm/GPS behave differently)
 flutter analyze             # must stay clean
-flutter test                # 28 tests: alert engine, classifier, dashboard at 200% text
+flutter test                # alert engine, classifiers, dashboard at 200% text, ESP32 link, ECG model
+                            # (model tests need LD_LIBRARY_PATH, see docs/ML_MODEL.md)
 ```
 
 Built with Flutter master (Dart 3.15). The code imports `package:material_ui/material_ui.dart`
@@ -41,9 +42,15 @@ Alert state machine: Monitoring -> Warning (check-in) -> Emergency (countdown, s
 by a fall) -> Dispatched -> Resolved. Classifier output is debounced (3 samples to
 escalate, 5 to de-escalate). Only slide-to-cancel stops the countdown.
 
-Phase 2/3 hooks are marked with `TODO(phase2)` / `TODO(phase3)`:
-`esp32_ws_source.dart` (WebSocket), `emergency_dispatcher.dart` (SMS/call/backend),
-`tflite_classifier.dart`, `abha_service.dart`, `export_service.dart` (PDF).
+Live hardware: `esp32_ws_source.dart` connects to the ESP32 over WebSocket and decodes the
+frames in `docs/ESP32_PROTOCOL.md` (`esp32_frames.dart`). Try it without hardware with
+`dart run tool/mock_esp32.dart`.
+
+ECG risk model: the ML team's ONNX model runs on the phone (Settings > Classifier source),
+see `docs/ML_MODEL.md`.
+
+Remaining hooks are marked with `TODO(phase2)` / `TODO(phase3)`:
+`emergency_dispatcher.dart` (SMS/call/backend), `abha_service.dart`, `export_service.dart` (PDF).
 
 ## Demo steps
 

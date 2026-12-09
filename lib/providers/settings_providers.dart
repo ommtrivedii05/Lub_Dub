@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/constants/sensor_config.dart';
 import '../core/constants/thresholds.dart';
 
-enum ClassifierSource { device, rules, tflite }
+enum ClassifierSource { device, rules, ml }
 
 enum ConnectionMode { hotspot, network }
 

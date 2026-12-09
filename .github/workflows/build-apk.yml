@@ -24,6 +24,14 @@ jobs:
 
       - run: flutter --version
       - run: flutter pub get
+      # The ECG model tests need the native ONNX Runtime library that the
+      # onnxruntime plugin ships for Linux; without it they skip themselves.
+      - name: Make the ONNX Runtime library visible to the tests
+        run: |
+          lib=$(find "$HOME/.pub-cache" -name 'libonnxruntime.so.1.15.1' | head -n1)
+          echo "ONNX Runtime library: ${lib:-not found}"
+          [ -n "$lib" ] && echo "LD_LIBRARY_PATH=$(dirname "$lib")" >> "$GITHUB_ENV"
+          exit 0
       - run: flutter analyze
       - run: flutter test
       - name: Build APK

@@ -88,6 +88,9 @@ class DeviceController extends Notifier<DeviceState> {
     await _attach(mock, demo: true);
   }
 
+  /// Health of the live link (dropped samples, bad frames); empty in demo mode.
+  LinkStats get linkStats => _source?.stats ?? LinkStats.empty;
+
   Future<void> connectEsp32(String host, int port) =>
       _attach(Esp32WsSource(host: host, port: port), demo: false);
 

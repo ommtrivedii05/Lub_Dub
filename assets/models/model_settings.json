@@ -1,0 +1,53 @@
+{
+ "model_file": "ecg_model.onnx",
+ "input_name": "ecg",
+ "input_shape": [
+  1,
+  1,
+  2500
+ ],
+ "output_name": "logits",
+ "batch_size": "fixed at 1 (run one 10-second window at a time)",
+ "sample_rate_hz": 250,
+ "window_seconds": 10,
+ "window_samples": 2500,
+ "class_names": [
+  "normal",
+  "warning",
+  "emergency"
+ ],
+ "preprocessing": [
+  "1. raw ECG sampled at 250 Hz (NOT decimated), keep a rolling buffer of the last 2500 samples",
+  "2. zero-phase band-pass 0.5-40 Hz, Butterworth order 3 (use the sos coefficients below with sosfiltfilt: forward then backward)",
+  "3. z-score the whole window: (x - mean) / (std + 1e-8)",
+  "4. clip to [-10, 10]",
+  "5. feed float32 [1,1,2500]; output = 3 logits; softmax; argmax = class"
+ ],
+ "bandpass_sos": [
+  [
+   0.05616238477425669,
+   0.11232476954851338,
+   0.05616238477425669,
+   1.0,
+   -0.7636672072533567,
+   0.41479668326587965
+  ],
+  [
+   1.0,
+   0.0,
+   -1.0,
+   1.0,
+   -1.2884210053998302,
+   0.29735293003841085
+  ],
+  [
+   1.0,
+   -2.0,
+   1.0,
+   1.0,
+   -1.9875003645929594,
+   0.9876590534942287
+  ]
+ ],
+ "alert_rule": "show EMERGENCY only after 3 consecutive emergency predictions and WARNING only after 2 consecutive (run every 2 s); if leads are off or the signal is flat, show 'check electrodes' instead of a class"
+}

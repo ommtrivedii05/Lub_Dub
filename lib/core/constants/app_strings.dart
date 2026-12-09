@@ -201,7 +201,7 @@ class AppStrings {
   static const classifierSource = 'Classifier source';
   static const classifierDevice = 'Device label (ESP32)';
   static const classifierRules = 'Rule based';
-  static const classifierTflite = 'TFLite model (coming soon)';
+  static const classifierMl = 'ECG model (ONNX, on the phone)';
   static const esp32Connection = 'ESP32 connection';
   static const theme = 'Theme';
   static const themeSystem = 'System';
