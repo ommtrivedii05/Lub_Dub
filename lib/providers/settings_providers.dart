@@ -14,6 +14,7 @@ class SettingsState {
     this.countdownSeconds = 30,
     this.alarmSound = true,
     this.alarmVibration = true,
+    this.voiceGuidance = true,
     this.classifier = ClassifierSource.rules,
     this.themeMode = ThemeMode.system,
     this.retentionDays = 30,
@@ -29,6 +30,7 @@ class SettingsState {
   final int countdownSeconds;
   final bool alarmSound;
   final bool alarmVibration;
+  final bool voiceGuidance;
   final ClassifierSource classifier;
   final ThemeMode themeMode;
   final int retentionDays;
@@ -42,6 +44,7 @@ class SettingsState {
     int? countdownSeconds,
     bool? alarmSound,
     bool? alarmVibration,
+    bool? voiceGuidance,
     ClassifierSource? classifier,
     ThemeMode? themeMode,
     int? retentionDays,
@@ -55,6 +58,7 @@ class SettingsState {
       countdownSeconds: countdownSeconds ?? this.countdownSeconds,
       alarmSound: alarmSound ?? this.alarmSound,
       alarmVibration: alarmVibration ?? this.alarmVibration,
+      voiceGuidance: voiceGuidance ?? this.voiceGuidance,
       classifier: classifier ?? this.classifier,
       themeMode: themeMode ?? this.themeMode,
       retentionDays: retentionDays ?? this.retentionDays,

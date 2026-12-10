@@ -131,6 +131,12 @@ class SettingsScreen extends ConsumerWidget {
                   value: s.alarmVibration,
                   onChanged: (v) => notifier.update((x) => x.copyWith(alarmVibration: v)),
                 ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text(AppStrings.voiceGuidance),
+                  value: s.voiceGuidance,
+                  onChanged: (v) => notifier.update((x) => x.copyWith(voiceGuidance: v)),
+                ),
               ]),
             ),
           ),
