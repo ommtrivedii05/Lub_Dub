@@ -28,27 +28,39 @@ counters start again.
 Code: `lib/services/classifier/ecg_preprocessing.dart`, `ecg_model.dart`, `ecg_ml_classifier.dart`;
 loading in `lib/providers/ml_providers.dart`; live numbers in Settings (ECG model diagnostics card).
 
-## Combined mode: ECG model + rules (recommended)
+## Combined mode: ECG model + vitals (recommended)
 
 Settings > Classifier source offers two ECG options:
 
-* **ECG model + rules** (`FusedClassifier`): the model judges the ECG, the rule classifier judges heart rate,
-  SpO2, motion, falls and electrode state, and the shown level is the **worse of the two**.
-* **ECG model only**: the model decides alone; heart rate, SpO2, motion and falls are ignored (the rules are used
-  only while the model warms up or is missing).
+* **ECG model + vitals** (`FusedClassifier`): the ML team's alert logic (`final_status` in the updated
+  `reference_inference.py`), ported exactly: the model's confirmed ECG verdict combined with SpO2, heart rate,
+  motion and falls.
+* **ECG model only**: the model decides alone (the rules are used only while it warms up or is missing).
 
-Fusion rules:
+The team's rules, with their thresholds:
 
 | Situation | Result |
 |---|---|
-| Model not running (loading, first 10 s, no ECG) | Rules decide alone |
-| Model alert and strong movement (activity >= 0.6) | Model alert is lowered one step (warning -> normal, emergency -> warning), reason "possible motion artifact" |
-| Low SpO2 / abnormal heart rate / fall from the rules | Never lowered by movement of the model; they stay in the result |
-| Recent fall (within 60 s) and an abnormal ECG result | Emergency |
-| Fall alone | Warning (rules) |
+| ECG emergency (3 in a row), or a fall | **Emergency** |
+| Flat ECG with the leads on ("check the person") | **Emergency**, immediately |
+| SpO2 <= 91 together with a bad heart rate or an ECG warning | **Emergency** |
+| SpO2 <= 91, or heart rate <= 40, or heart rate >= 131 | **Warning** |
+| Electrodes off (lead-off) | "Check electrodes" (normal level), unless the rows above apply |
+| ECG warning (2 in a row) | **Warning**, unless the person is moving heavily |
+| Otherwise | Normal |
 
-Note that the rules also analyse the ECG themselves (flatline, chaotic, irregular), so in this mode a rule-based
-ECG finding can raise the level even when the model says normal. The reasons list says which source found what.
+Details of the port:
+
+* **Heavy motion** = the last 5 vitals packets in a row each have activity 0.6 or more. It cancels an ECG
+  *warning* and the *high* heart-rate limit (131), nothing else. An ECG emergency is never lowered.
+* **Flat line** = the standard deviation of the whole 10 s window is below 0.0037 mV. The team's limit is 5 raw
+  ADC counts; the ESP32 sends millivolts (1 count = 0.000733 mV). It is checked every 2 s once the buffer is full.
+* **SpO2 and heart rate** are used only when the wrist sensor has a usable signal (finger on). The thresholds are the
+  team's fixed numbers, not the ones in Settings.
+* **Falls** come from the chest unit's own detector (impact above 3 g, then lying and still). The team's script detects
+  a fall in the app from the raw acceleration (impact above 2.5 g, still 12 s later); the app does not receive raw
+  acceleration, so that variant is not ported. The Settings option to switch fall handling off still works.
+* While the model is not running (loading, first 10 s, no ECG) the rule-based classifier decides alone.
 
 ## Checked against the Python reference
 
@@ -82,10 +94,9 @@ statistics. The mock ECG is synthetic, so this checks plumbing and timing, **not
 * Trained on public PhysioNet data plus synthetic pad-like ECG, **not yet on our own pads**. On held-out
   test patients 22 % of normal windows were called warning and 3.1 % emergency; warning recall is 68 %.
   Expect false warnings on real pad data until it is retrained or recalibrated.
-* The model sees ECG only. In this mode heart rate, SpO2, motion and fall detection no longer influence the
-  level (the rule classifier is used only while warming up or without the model).
+* "ECG model only" ignores heart rate, SpO2, motion and falls; "ECG model + vitals" adds them with the team's rules.
 * It takes about 10 s of clean ECG before the first result and 6 more seconds to confirm an emergency
-  (3 results, 2 s apart), so the first alert is at best ~16 s after the stream starts.
+  (3 results, 2 s apart), so the first alert is at best ~15 s after the stream starts.
 * Heavy packet loss keeps resetting the window, so the model never runs (rules decide). Tested: 5 % of ECG
   frames lost is fully recovered by interpolation; 30 % is not.
 * The Android build of the `onnxruntime` plugin has not been exercised yet (CI builds the APK; install it

@@ -1,22 +1,25 @@
+import '../../core/constants/sensor_config.dart';
 import '../../core/constants/thresholds.dart';
 import '../../data/models/risk_assessment.dart';
 import 'ecg_ml_classifier.dart';
 import 'risk_classifier.dart';
 import 'rule_based_classifier.dart';
 
-/// The ECG model combined with the rule-based classifier, so one picture of the
-/// patient uses everything the hardware measures.
+/// The ML team's alert logic (`final_status` in reference_inference.py): the ECG
+/// model's confirmed verdict combined with SpO2, heart rate, motion and falls.
 ///
-/// The model sees only the ECG. The rules see heart rate, SpO2, motion, falls and
-/// the electrode state. Combining them:
-///  * the shown level is the **worse** of the two;
-///  * during high motion an ECG model alert is lowered one step (warning becomes
-///    normal, emergency becomes warning) and says "possible motion artifact",
-///    because movement noise looks like an arrhythmia. Heart rate, SpO2 and fall
-///    findings from the rules are never lowered;
-///  * a recent fall together with an abnormal ECG result is an emergency;
-///  * while the model is not running (loading, warming up, no ECG) the rules
-///    decide alone.
+///  * an ECG emergency, a flat ECG with the leads on ("check the person") or a
+///    fall: **emergency**;
+///  * SpO2 at or below 91 together with a bad heart rate or an ECG warning:
+///    **emergency**;
+///  * SpO2 at or below 91, or heart rate at or below 40, or at or above 131
+///    (the high limit is ignored during heavy motion): **warning**;
+///  * electrodes off: "check electrodes" (normal level);
+///  * an ECG warning is shown unless the person is moving heavily;
+///  * otherwise normal.
+///
+/// While the model is not running (loading, first 10 s, no ECG) the rule-based
+/// classifier decides alone, and says so.
 class FusedClassifier implements RiskClassifier {
   FusedClassifier({required this.ml, required this.rules});
 
@@ -24,46 +27,84 @@ class FusedClassifier implements RiskClassifier {
   final RuleBasedClassifier rules;
 
   @override
-  String get id => 'ml+rules';
+  String get id => 'ml+vitals';
 
   @override
   RiskAssessment assess(VitalsWindow window) {
     final mlResult = ml.assess(window);
-    if (window.isEmpty || ml.status != MlStatus.running) {
+    if (window.isEmpty) return mlResult;
+    final status = ml.status;
+    final ecgReady = status == MlStatus.running ||
+        status == MlStatus.checkThePerson ||
+        status == MlStatus.checkElectrodes;
+    if (!ecgReady) {
       // The ML classifier already fell back to the rules (and says why).
       return mlResult;
     }
-    final ruleResult = rules.assess(window);
-
-    final reasons = <String>[];
-    var mlLevel = mlResult.level;
-    final highMotion = window.recentActivity() >= Thresholds.highMotion;
-    if (highMotion && mlLevel != RiskLevel.normal) {
-      mlLevel = RiskLevel.values[mlLevel.index - 1];
-      reasons.add('ECG model alert lowered: strong movement, possible motion artifact');
-    }
 
     final p = window.latest;
-    final fall = rules.thresholds.fallSensitivity >= 0.1 &&
-        p.motion.fallDetected &&
-        (p.motion.fallAgeSeconds ?? 0) <= Thresholds.fallRelevantSeconds;
+    final reasons = <String>[];
 
-    var level = mlLevel > ruleResult.level ? mlLevel : ruleResult.level;
-    if (fall && mlLevel != RiskLevel.normal) {
+    final checkElectrodes = status == MlStatus.checkElectrodes;
+    final ecgLevel = checkElectrodes ? RiskLevel.normal : mlResult.level;
+    final ecgEmergency = !checkElectrodes && ecgLevel == RiskLevel.emergency;
+    final ecgWarning = !checkElectrodes && ecgLevel == RiskLevel.warning;
+
+    // Heavy motion: several packets in a row of strong movement.
+    final ps = window.packets;
+    final heavy = ps.length >= SensorConfig.heavyMotionPackets &&
+        ps
+            .sublist(ps.length - SensorConfig.heavyMotionPackets)
+            .every((q) => q.motion.activityLevel >= Thresholds.highMotion);
+
+    // A fall reported by the chest unit (it can be switched off in Settings).
+    final m = p.motion;
+    final fallAge = m.fallAgeSeconds ?? 0;
+    final fall = rules.thresholds.fallSensitivity >= 0.1 &&
+        m.fallDetected &&
+        fallAge <= Thresholds.fallRelevantSeconds;
+
+    // Wrist readings, only when the wrist sensor has a usable signal.
+    final wristOk = p.wristBand.usable;
+    final spo2 = (wristOk && p.spo2 > 0) ? p.spo2 : null;
+    final hr = (wristOk && p.heartRate > 0) ? p.heartRate : null;
+    final lowO2 = spo2 != null && spo2 <= SensorConfig.teamSpo2Low;
+    final badHr = hr != null &&
+        (hr <= SensorConfig.teamHrLow || (hr >= SensorConfig.teamHrHigh && !heavy));
+
+    if (lowO2) reasons.add('SpO2 $spo2%, low');
+    if (hr != null && hr <= SensorConfig.teamHrLow) {
+      reasons.add('HR $hr bpm, very low');
+    } else if (hr != null && hr >= SensorConfig.teamHrHigh) {
+      reasons.add(heavy
+          ? 'HR $hr bpm, high but moving heavily (not counted)'
+          : 'HR $hr bpm, very high');
+    }
+    if (fall) reasons.add('Fall detected $fallAge s ago');
+    if (ecgWarning && heavy) reasons.add('ECG warning ignored: strong movement, possible motion artifact');
+
+    RiskLevel level;
+    if (ecgEmergency || fall) {
       level = RiskLevel.emergency;
-      reasons.add('Fall together with an abnormal ECG');
+    } else if (lowO2 && (badHr || ecgWarning)) {
+      level = RiskLevel.emergency;
+    } else if (lowO2 || badHr) {
+      level = RiskLevel.warning;
+    } else if (checkElectrodes) {
+      level = RiskLevel.normal;
+    } else if (ecgWarning && !heavy) {
+      level = RiskLevel.warning;
+    } else {
+      level = RiskLevel.normal;
     }
 
-    // Confidence comes from whichever source decided the level.
-    final fromMl = !(ruleResult.level > mlLevel);
-    final confidence = fromMl ? mlResult.confidence : ruleResult.confidence;
-
+    final fromEcg = ecgEmergency || checkElectrodes || (ecgWarning && !heavy);
     final seen = <String>{};
-    final merged = [
-      ...reasons,
-      ...mlResult.reasons,
-      ...ruleResult.reasons,
-    ].where(seen.add).toList();
-    return RiskAssessment(level: level, confidence: confidence, reasons: merged);
+    final merged = [...mlResult.reasons, ...reasons].where(seen.add).toList();
+    return RiskAssessment(
+      level: level,
+      confidence: fromEcg ? mlResult.confidence : 0.9,
+      reasons: merged,
+    );
   }
 }

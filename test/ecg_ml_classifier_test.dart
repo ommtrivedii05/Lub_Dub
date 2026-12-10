@@ -166,12 +166,27 @@ void main() {
       expect(model.runs, runsBefore);
     });
 
-    test('a flat signal shows check electrodes', () {
-      make([EcgClass.emergency]);
-      feedSeconds(0, 9);
-      // Perfectly flat ECG for a full second.
-      final a = feed(packet(10, ecg: List.filled(250, 0.5)));
-      expect(a.reasons.single, contains('Check electrodes'));
+    test('a flat ECG with the leads on is "check the person", an emergency, once the window is full', () {
+      make([EcgClass.normal]);
+      late RiskAssessment a;
+      for (var s = 0; s < 10; s++) {
+        a = feed(packet(s, ecg: List.filled(250, 0.5)));
+      }
+      expect(a.level, RiskLevel.emergency);
+      expect(a.reasons.single, contains('check the person'));
+      expect(model.runs, 0);
+    });
+
+    test('the flat-line alarm clears when a real signal returns', () {
+      make([EcgClass.normal]);
+      for (var s = 0; s < 10; s++) {
+        feed(packet(s, ecg: List.filled(250, 0.5)));
+      }
+      late RiskAssessment a;
+      for (var s = 10; s < 22; s++) {
+        a = feed(packet(s));
+      }
+      expect(a.level, RiskLevel.normal);
     });
 
     test('a weak chest-band signal quality shows check electrodes', () {
