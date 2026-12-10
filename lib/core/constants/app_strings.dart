@@ -153,6 +153,24 @@ class AppStrings {
     'Do not stop until help or an AED arrives. Then follow the AED voice prompts.',
   ];
   static const cprNowButton = 'Open CPR guide with the beat';
+  static const cprReadAloud = 'Read aloud';
+  static const cprStopReading = 'Stop reading';
+  static const voiceGuidance = 'Voice guidance (reads CPR steps aloud)';
+  static const voiceUnavailable =
+      'No text-to-speech voice found on this phone. Install one in the phone settings.';
+
+  /// Spoken versions of the steps: written for the ear (no symbols or digits
+  /// that a voice would mispronounce).
+  static const cprVoiceScript = <String>[
+    'Emergency. Start C P R if the person does not answer and is not breathing normally.',
+    'Step one. Tap their shoulders and shout. If there is no answer, start C P R.',
+    'Step two. Call one one two, or tell someone nearby to call and to bring a defibrillator.',
+    'Step three. Kneel beside them. Put the heel of one hand on the centre of the chest, and your other hand on top.',
+    'Step four. Push hard and fast, about five to six centimetres deep, one hundred and ten times a minute. Let the chest come fully back up each time.',
+    'Step five. Do not stop until help or a defibrillator arrives. Then follow its voice prompts.',
+  ];
+  static const cprVoiceStart =
+      'Start pushing now. Hard and fast, in the centre of the chest, to the beat.';
   static const elapsed = 'Elapsed';
   static const mute = 'Mute';
   static const unmute = 'Unmute';

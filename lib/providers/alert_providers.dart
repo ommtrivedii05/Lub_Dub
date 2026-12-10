@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/constants/app_strings.dart';
 import '../core/constants/sensor_config.dart';
 import '../data/models/alert_event.dart';
 import '../data/models/risk_assessment.dart';
@@ -10,6 +11,7 @@ import '../data/repositories/alert_repository.dart';
 import '../services/alarm_service.dart';
 import '../services/alert_engine.dart';
 import '../services/cpr_metronome_service.dart';
+import '../services/cpr_voice_service.dart';
 import '../services/emergency_dispatcher.dart';
 import 'location_providers.dart';
 import 'profile_providers.dart';
@@ -266,3 +268,47 @@ class CprController extends Notifier<CprState> {
 
 final cprControllerProvider =
     NotifierProvider<CprController, CprState>(CprController.new);
+
+final cprVoiceServiceProvider = Provider<CprVoiceService>((ref) {
+  final service = CprVoiceService();
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+/// Whether the CPR steps are being read aloud right now.
+class CprVoiceController extends Notifier<bool> {
+  bool _disposed = false;
+
+  @override
+  bool build() {
+    ref.onDispose(() => _disposed = true);
+    return false;
+  }
+
+  CprVoiceService get _service => ref.read(cprVoiceServiceProvider);
+
+  /// Reads all the steps, unless the user turned voice guidance off.
+  Future<void> readSteps({bool force = false}) async {
+    if (state) return;
+    if (!force && !ref.read(settingsProvider).voiceGuidance) return;
+    state = true;
+    try {
+      await _service.read(AppStrings.cprVoiceScript);
+    } finally {
+      if (!_disposed) state = false;
+    }
+  }
+
+  /// A single short prompt, for example when the metronome starts.
+  Future<void> prompt(String line) async {
+    if (!ref.read(settingsProvider).voiceGuidance) return;
+    await _service.say(line);
+  }
+
+  Future<void> stop() async {
+    await _service.stop();
+    if (!_disposed) state = false;
+  }
+}
+
+final cprVoiceProvider = NotifierProvider<CprVoiceController, bool>(CprVoiceController.new);
