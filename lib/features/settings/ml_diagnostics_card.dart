@@ -18,6 +18,7 @@ class MlDiagnosticsCard extends ConsumerWidget {
         MlStatus.collecting => 'Collecting 10 s of ECG',
         MlStatus.running => 'Running (every 2 s)',
         MlStatus.checkElectrodes => 'Check electrodes',
+        MlStatus.checkThePerson => 'No ECG signal - check the person',
       };
 
   @override

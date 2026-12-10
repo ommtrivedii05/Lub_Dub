@@ -29,9 +29,20 @@ class SensorConfig {
   static const int modelConfirmWarning = 2;
   static const int modelConfirmEmergency = 3;
 
-  /// An ECG window whose peak-to-peak swing is below this is treated as a flat
-  /// line (electrodes off), not as an arrhythmia. The ESP32 sends millivolts.
-  static const double flatPeakToPeakMv = 0.002;
+  /// A 10 s ECG window whose standard deviation is below this is a flat line
+  /// with the leads still attached: "check the person" (an emergency). The ML
+  /// team's limit is 5 raw ADC counts; the ESP32 sends millivolts, and 1 count =
+  /// (3.3 V / 4095) / 1100 gain = 0.000733 mV, so 5 counts = 0.0037 mV.
+  static const double flatStdMv = 0.0037;
+
+  /// Thresholds of the ML team's alert logic (reference_inference.py).
+  static const int teamSpo2Low = 91; // at or below
+  static const int teamHrLow = 40; // at or below
+  static const int teamHrHigh = 131; // at or above (ignored during heavy motion)
+
+  /// Heavy motion: this many packets in a row, each with activity at or above
+  /// Thresholds.highMotion.
+  static const int heavyMotionPackets = 5;
 
   /// Default WebSocket port exposed by the ESP32.
   static const int defaultPort = 81;

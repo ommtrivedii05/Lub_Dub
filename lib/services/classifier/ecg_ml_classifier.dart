@@ -10,7 +10,7 @@ import 'ecg_preprocessing.dart';
 import 'risk_classifier.dart';
 
 /// What the model is doing right now, for the diagnostics card.
-enum MlStatus { modelNotLoaded, collecting, running, checkElectrodes }
+enum MlStatus { modelNotLoaded, collecting, running, checkElectrodes, checkThePerson }
 
 class MlSnapshot {
   const MlSnapshot({
@@ -53,8 +53,8 @@ class MlDiagnostics extends ValueNotifier<MlSnapshot> {
 /// packet's raw ECG to a rolling 2500-sample buffer and, once the buffer is full,
 /// runs the model every 2 s. A verdict is only shown after it repeats:
 /// EMERGENCY after 3 results in a row, WARNING after 2 (an emergency result also
-/// counts towards warning). A disconnected or flat ECG shows "check electrodes"
-/// instead of a class. Until the model can run (not loaded, buffer filling) the
+/// counts towards warning). A disconnected ECG shows "check electrodes"; a flat
+/// ECG with the leads on is "check the person" (emergency), as the ML team specifies. Until the model can run (not loaded, buffer filling) the
 /// [fallback] classifier decides.
 class EcgMlClassifier implements RiskClassifier {
   EcgMlClassifier({
@@ -94,7 +94,7 @@ class EcgMlClassifier implements RiskClassifier {
 
     final chest = latest.chestBand;
     final badLead = !chest.connected || chest.leadOff || chest.signalQuality < 0.3;
-    if (badLead || _isFlat()) {
+    if (badLead) {
       _resetResults();
       _publish(status: MlStatus.checkElectrodes);
       return const RiskAssessment(
@@ -117,10 +117,17 @@ class EcgMlClassifier implements RiskClassifier {
           'Collecting ECG for the model ($secs/${_windowSamples ~/ SensorConfig.ecgSampleRate} s) - using rules');
     }
 
-    final due = _lastRun == null || latest.timestamp.difference(_lastRun!) >= SensorConfig.modelInterval;
+    // Packets arrive about once a second with a little jitter; without a margin a packet a few
+    // milliseconds early would push the next run to 3 s.
+    final due = _lastRun == null ||
+        latest.timestamp.difference(_lastRun!) >= SensorConfig.modelInterval - const Duration(milliseconds: 200);
     if (due) {
       _lastRun = latest.timestamp;
-      _run(m, pre, latest.timestamp);
+      if (_bufferStd() < SensorConfig.flatStdMv) {
+        _flatLine(latest.timestamp);
+      } else {
+        _run(m, pre, latest.timestamp);
+      }
     }
     return _current;
   }
@@ -160,6 +167,18 @@ class EcgMlClassifier implements RiskClassifier {
       inferenceMs: sw.elapsedMicroseconds / 1000,
       lastRun: now,
     );
+  }
+
+  /// The leads are attached but the ECG has no signal at all: the ML team's
+  /// rule is "check the person", shown as an emergency straight away.
+  void _flatLine(DateTime now) {
+    _recent.clear();
+    _current = const RiskAssessment(
+      level: RiskLevel.emergency,
+      confidence: 0.9,
+      reasons: ['No heartbeat signal on the ECG - check the person'],
+    );
+    _publish(status: MlStatus.checkThePerson, shown: RiskLevel.emergency, lastRun: now);
   }
 
   /// EMERGENCY after 3 emergency results in a row, WARNING after 2 results of
@@ -205,19 +224,19 @@ class EcgMlClassifier implements RiskClassifier {
     }
   }
 
-  /// True when the last second of ECG has (almost) no swing at all.
-  bool _isFlat() {
-    const n = SensorConfig.ecgSampleRate;
-    if (_buffer.length < n) return false;
-    var lo = double.infinity, hi = double.negativeInfinity;
-    var i = 0;
-    final skip = _buffer.length - n;
+  /// Standard deviation of the whole 10 s buffer, in mV.
+  double _bufferStd() {
+    if (_buffer.isEmpty) return double.infinity;
+    var sum = 0.0;
     for (final v in _buffer) {
-      if (i++ < skip) continue;
-      lo = math.min(lo, v);
-      hi = math.max(hi, v);
+      sum += v;
     }
-    return hi - lo < SensorConfig.flatPeakToPeakMv;
+    final mean = sum / _buffer.length;
+    var sq = 0.0;
+    for (final v in _buffer) {
+      sq += (v - mean) * (v - mean);
+    }
+    return math.sqrt(sq / _buffer.length);
   }
 
   void _resetResults() {

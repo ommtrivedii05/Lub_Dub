@@ -141,6 +141,18 @@ class AppStrings {
     'AED: stick the pads on the bare chest as shown, stand clear, let it analyse.',
   ];
   static const cprBeat = 'Push to the beat - 110 per minute';
+
+  // CPR quick card on the emergency screen
+  static const cprNowTitle = 'Not responding or not breathing normally? Start CPR now';
+  static const cprNowSubtitle = 'If you are unsure, start anyway. Hands-only CPR cannot make it worse.';
+  static const cprQuickSteps = <String>[
+    'Tap their shoulders and shout. No answer and no normal breathing? Start CPR.',
+    'Call 112, or tell someone nearby to call and to bring an AED.',
+    'Kneel beside them. Put the heel of one hand on the centre of the chest, the other hand on top.',
+    'Push hard and fast, 5-6 cm deep, about 110 times a minute. Let the chest come fully back up each time.',
+    'Do not stop until help or an AED arrives. Then follow the AED voice prompts.',
+  ];
+  static const cprNowButton = 'Open CPR guide with the beat';
   static const elapsed = 'Elapsed';
   static const mute = 'Mute';
   static const unmute = 'Unmute';
@@ -202,7 +214,7 @@ class AppStrings {
   static const classifierDevice = 'Device label (ESP32)';
   static const classifierRules = 'Rule based';
   static const classifierMl = 'ECG model only (ONNX, on the phone)';
-  static const classifierMlRules = 'ECG model + rules (heart rate, SpO2, motion, falls)';
+  static const classifierMlRules = 'ECG model + vitals (SpO2, heart rate, motion, falls)';
   static const esp32Connection = 'ESP32 connection';
   static const theme = 'Theme';
   static const themeSystem = 'System';

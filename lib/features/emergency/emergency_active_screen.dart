@@ -8,6 +8,7 @@ import '../../core/constants/emergency_numbers.dart';
 import '../../providers/alert_providers.dart';
 import '../../providers/location_providers.dart';
 import '../../shared/widgets/connection_chip.dart';
+import '../../shared/widgets/cpr_quick_card.dart';
 import '../../shared/widgets/location_map_card.dart';
 import '../../shared/widgets/section_header.dart';
 
@@ -65,6 +66,8 @@ class EmergencyActiveScreen extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: [
             if (!online) const Align(alignment: Alignment.centerLeft, child: OfflineChip()),
+            const CprQuickCard(),
+            const SizedBox(height: 8),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(8),
