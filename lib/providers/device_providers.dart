@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/sources/device_source.dart';
 import '../data/sources/esp32_ws_source.dart';
 import '../data/sources/mock_device_source.dart';
+import 'settings_providers.dart';
 import 'vitals_providers.dart';
 
 class DeviceState {
@@ -62,6 +63,8 @@ class DeviceController extends Notifier<DeviceState> {
   Future<void> _attach(DeviceSource source, {required bool demo}) async {
     await _teardown();
     _source = source;
+    // Decides whether readings are saved as real or as demo data.
+    ref.read(settingsProvider.notifier).update((s) => s.copyWith(demoMode: demo));
     final vitals = ref.read(vitalsProvider.notifier);
     _subs
       ..add(source.packets.listen(vitals.onPacket))

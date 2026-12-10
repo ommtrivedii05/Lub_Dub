@@ -1,3 +1,4 @@
+import '../local/local_store.dart';
 import '../models/alert_event.dart';
 import '../models/risk_assessment.dart';
 import '../sources/ecg_synthesizer.dart';
@@ -10,17 +11,47 @@ abstract class AlertRepository {
 }
 
 class InMemoryAlertRepository implements AlertRepository {
-  final List<AlertEvent> _events = [];
+  /// Without a [store] alerts live only in memory.
+  InMemoryAlertRepository({LocalStore? store, bool demo = true})
+      : _store = store,
+        _demo = demo {
+    if (store == null) return;
+    for (final mode in [true, false]) {
+      _recorded[mode]!.addAll(store.readLines(_fileFor(mode), AlertEvent.fromJson));
+    }
+  }
+
+  /// Oldest alerts are dropped beyond this; each carries 10 s of ECG.
+  static const maxSaved = 200;
+
+  final LocalStore? _store;
+  bool _demo;
+
+  /// Newest first, keyed by "is demo".
+  final Map<bool, List<AlertEvent>> _recorded = {true: [], false: []};
+
+  /// Made-up incidents, shown in demo mode only and never saved.
+  final List<AlertEvent> _sample = [];
+
+  static String _fileFor(bool demo) => demo ? 'alerts_demo.jsonl' : 'alerts.jsonl';
+
+  void setDemo(bool demo) => _demo = demo;
 
   @override
-  List<AlertEvent> all() => List.unmodifiable(_events);
+  List<AlertEvent> all() => List.unmodifiable(_demo
+      ? ([..._recorded[true]!, ..._sample]..sort((a, b) => b.time.compareTo(a.time)))
+      : _recorded[false]!);
 
   @override
-  void add(AlertEvent event) => _events.insert(0, event);
+  void add(AlertEvent event) {
+    final list = _recorded[_demo]!..insert(0, event);
+    if (list.length > maxSaved) list.removeRange(maxSaved, list.length);
+    _store?.writeLines(_fileFor(_demo), list.map((e) => e.toJson()));
+  }
 
   @override
   AlertEvent? byId(String id) {
-    for (final e in _events) {
+    for (final e in all()) {
       if (e.id == id) return e;
     }
     return null;
@@ -70,10 +101,8 @@ class InMemoryAlertRepository implements AlertRepository {
         outcome: AlertOutcome.cancelledByUser,
       ),
     ];
-    _events
+    _sample
       ..clear()
       ..addAll(seeded);
-    // Keep newest first regardless of seed order.
-    _events.sort((a, b) => b.time.compareTo(a.time));
   }
 }

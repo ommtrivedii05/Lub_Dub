@@ -32,6 +32,20 @@ class Thresholds {
   /// Spread (bpm) between HR sensors/ECG that counts as a disagreement.
   static const int hrDisagreement = 25;
 
+  factory Thresholds.fromJson(Map<String, dynamic> json) => Thresholds(
+        hrLow: (json['hrLow'] as num?)?.toInt() ?? 50,
+        hrHigh: (json['hrHigh'] as num?)?.toInt() ?? 120,
+        spo2Min: (json['spo2Min'] as num?)?.toInt() ?? 92,
+        fallSensitivity: (json['fallSensitivity'] as num?)?.toDouble() ?? 0.5,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'hrLow': hrLow,
+        'hrHigh': hrHigh,
+        'spo2Min': spo2Min,
+        'fallSensitivity': fallSensitivity,
+      };
+
   Thresholds copyWith({
     int? hrLow,
     int? hrHigh,

@@ -12,6 +12,7 @@
     <!-- ESP32 hotspot and local hubs use plain ws:// without TLS. -->
     <application
         android:label="LubDub"
+        android:allowBackup="false"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true">
