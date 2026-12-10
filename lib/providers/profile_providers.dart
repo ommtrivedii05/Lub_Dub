@@ -1,21 +1,35 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/local/local_store.dart';
 import '../data/models/emergency_contact.dart';
 import '../data/models/user_profile.dart';
 import '../data/repositories/contacts_repository.dart';
 import '../data/repositories/profile_repository.dart';
 import '../services/abha_service.dart';
 
-final profileRepositoryProvider =
-    Provider<ProfileRepository>((ref) => InMemoryProfileRepository());
+final profileRepositoryProvider = Provider<ProfileRepository>((ref) {
+  final store = ref.watch(localStoreProvider);
+  return store == null ? InMemoryProfileRepository() : StoredProfileRepository(store);
+});
 
-final contactsRepositoryProvider =
-    Provider<ContactsRepository>((ref) => InMemoryContactsRepository());
+final contactsRepositoryProvider = Provider<ContactsRepository>((ref) {
+  final store = ref.watch(localStoreProvider);
+  return store == null ? InMemoryContactsRepository() : StoredContactsRepository(store);
+});
 
 final abhaServiceProvider = Provider<AbhaService>((ref) => AbhaService());
 
 /// Set once the 4 onboarding slides were completed.
-final onboardingCompleteProvider = StateProvider<bool>((ref) => false);
+final onboardingCompleteProvider = StateProvider<bool>((ref) {
+  const file = 'onboarding.json';
+  final store = ref.watch(localStoreProvider);
+  // A StateProvider has no other way to observe itself before Riverpod 3.
+  // ignore: deprecated_member_use
+  ref.listenSelf((previous, done) {
+    if (previous != null && previous != done) store?.write(file, done);
+  });
+  return store?.read(file, (j) => j as bool) ?? false;
+});
 
 class ProfileNotifier extends Notifier<UserProfile> {
   @override

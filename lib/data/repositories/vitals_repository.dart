@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../../core/constants/sensor_config.dart';
+import '../local/local_store.dart';
 import '../models/health_log_entry.dart';
 import '../models/risk_assessment.dart';
 import '../models/vitals_packet.dart';
@@ -62,8 +63,44 @@ class InMemoryVitalsRepository implements VitalsRepository {
   @override
   final EcgRingBuffer ecgBuffer = EcgRingBuffer();
 
+  /// Without a [store] the log lives only in memory. Saved entries older than
+  /// [keep] are dropped on load.
+  InMemoryVitalsRepository({LocalStore? store, bool demo = true, Duration? keep})
+      : _store = store,
+        _demo = demo {
+    if (store == null) return;
+    for (final mode in [true, false]) {
+      final saved = store.readLines(_fileFor(mode), HealthLogEntry.fromJson);
+      if (keep != null) {
+        final cutoff = DateTime.now().subtract(keep);
+        saved.removeWhere((e) => e.time.isBefore(cutoff));
+        // Also clears out old and damaged lines on disk.
+        store.writeLines(_fileFor(mode), saved.map((e) => e.toJson()));
+      }
+      _recorded[mode]!.addAll(saved);
+    }
+  }
+
+  final LocalStore? _store;
+  bool _demo;
   final List<VitalsPacket> _packets = [];
-  final List<HealthLogEntry> _log = [];
+
+  /// Readings recorded by the app, kept apart so simulated ones never show up
+  /// as real history. Keyed by "is demo".
+  final Map<bool, List<HealthLogEntry>> _recorded = {true: [], false: []};
+
+  /// Made-up history, shown in demo mode only and never saved.
+  final List<HealthLogEntry> _sample = [];
+
+  static String _fileFor(bool demo) =>
+      demo ? 'history_demo.jsonl' : 'history.jsonl';
+
+  void setDemo(bool demo) {
+    if (demo == _demo) return;
+    _demo = demo;
+    _packets.clear();
+    ecgBuffer.clear();
+  }
 
   @override
   VitalsPacket? get latest => _packets.isEmpty ? null : _packets.last;
@@ -80,13 +117,24 @@ class InMemoryVitalsRepository implements VitalsRepository {
       : List.unmodifiable(_packets.sublist(_packets.length - seconds));
 
   @override
-  List<HealthLogEntry> get log => List.unmodifiable(_log);
+  List<HealthLogEntry> get log {
+    if (!_demo) return List.unmodifiable(_recorded[false]!);
+    return List.unmodifiable(
+        [..._sample, ..._recorded[true]!]..sort((a, b) => a.time.compareTo(b.time)));
+  }
 
   @override
-  void addLog(HealthLogEntry entry) => _log.add(entry);
+  void addLog(HealthLogEntry entry) {
+    _recorded[_demo]!.add(entry);
+    _store?.appendLine(_fileFor(_demo), entry.toJson());
+  }
 
   @override
-  void prune(DateTime cutoff) => _log.removeWhere((e) => e.time.isBefore(cutoff));
+  void prune(DateTime cutoff) {
+    for (final list in [_sample, ..._recorded.values]) {
+      list.removeWhere((e) => e.time.isBefore(cutoff));
+    }
+  }
 
   /// Fills the log with 30 days of plausible demo history: 5-minute
   /// resolution for the last two days and 30-minute before that.
@@ -114,7 +162,7 @@ class InMemoryVitalsRepository implements VitalsRepository {
         spo2 = 84;
         level = RiskLevel.emergency;
       }
-      _log.add(HealthLogEntry(
+      _sample.add(HealthLogEntry(
         time: t,
         heartRate: hr.round(),
         spo2: spo2,

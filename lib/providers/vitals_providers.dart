@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants/sensor_config.dart';
+import '../data/local/local_store.dart';
 import '../data/models/health_log_entry.dart';
 import '../data/models/risk_assessment.dart';
 import '../data/models/vitals_packet.dart';
@@ -12,7 +13,13 @@ import 'risk_providers.dart';
 import 'settings_providers.dart';
 
 final vitalsRepositoryProvider = Provider<InMemoryVitalsRepository>((ref) {
-  final repo = InMemoryVitalsRepository()..seedDemoHistory(DateTime.now());
+  final settings = ref.read(settingsProvider);
+  final repo = InMemoryVitalsRepository(
+    store: ref.watch(localStoreProvider),
+    demo: settings.demoMode,
+    keep: Duration(days: settings.retentionDays),
+  )..seedDemoHistory(DateTime.now());
+  ref.listen(settingsProvider.select((s) => s.demoMode), (_, demo) => repo.setDemo(demo));
   return repo;
 });
 
@@ -109,9 +116,9 @@ extension HistoryRangeX on HistoryRange {
 final historyEntriesProvider =
     Provider.family<List<HealthLogEntry>, HistoryRange>((ref, range) {
   ref.watch(vitalsProvider.select((v) => v.latest?.timestamp.minute));
+  final demo = ref.watch(settingsProvider.select((s) => s.demoMode));
   final cutoff = DateTime.now().subtract(range.span);
-  return ref
-      .read(vitalsRepositoryProvider)
+  return (ref.read(vitalsRepositoryProvider)..setDemo(demo))
       .log
       .where((e) => !e.time.isBefore(cutoff))
       .toList();
@@ -195,7 +202,8 @@ final logFilterProvider = StateProvider<RiskLevel?>((ref) => null);
 final healthLogProvider = Provider<List<HealthLogEntry>>((ref) {
   ref.watch(vitalsProvider.select((v) => v.latest?.timestamp.minute));
   final filter = ref.watch(logFilterProvider);
-  final all = ref.read(vitalsRepositoryProvider).log;
+  final demo = ref.watch(settingsProvider.select((s) => s.demoMode));
+  final all = (ref.read(vitalsRepositoryProvider)..setDemo(demo)).log;
   final list = filter == null ? all : all.where((e) => e.level == filter).toList();
   return list.reversed.toList();
 });

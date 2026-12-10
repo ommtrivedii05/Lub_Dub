@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/constants/sensor_config.dart';
 import '../core/constants/thresholds.dart';
+import '../data/local/local_store.dart';
 
 enum ClassifierSource { device, rules, ml, mlRules }
 
@@ -39,6 +40,44 @@ class SettingsState {
   final String host;
   final int port;
 
+  /// Missing or unknown values fall back to the defaults.
+  factory SettingsState.fromJson(Map<String, dynamic> json) {
+    const d = SettingsState();
+    T pick<T extends Enum>(List<T> values, String key, T fallback) =>
+        values.asNameMap()[json[key]] ?? fallback;
+    return SettingsState(
+      thresholds: json['thresholds'] == null
+          ? d.thresholds
+          : Thresholds.fromJson(json['thresholds'] as Map<String, dynamic>),
+      countdownSeconds: (json['countdownSeconds'] as num?)?.toInt() ?? d.countdownSeconds,
+      alarmSound: json['alarmSound'] as bool? ?? d.alarmSound,
+      alarmVibration: json['alarmVibration'] as bool? ?? d.alarmVibration,
+      voiceGuidance: json['voiceGuidance'] as bool? ?? d.voiceGuidance,
+      classifier: pick(ClassifierSource.values, 'classifier', d.classifier),
+      themeMode: pick(ThemeMode.values, 'themeMode', d.themeMode),
+      retentionDays: (json['retentionDays'] as num?)?.toInt() ?? d.retentionDays,
+      demoMode: json['demoMode'] as bool? ?? d.demoMode,
+      connectionMode: pick(ConnectionMode.values, 'connectionMode', d.connectionMode),
+      host: json['host'] as String? ?? d.host,
+      port: (json['port'] as num?)?.toInt() ?? d.port,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'thresholds': thresholds.toJson(),
+        'countdownSeconds': countdownSeconds,
+        'alarmSound': alarmSound,
+        'alarmVibration': alarmVibration,
+        'voiceGuidance': voiceGuidance,
+        'classifier': classifier.name,
+        'themeMode': themeMode.name,
+        'retentionDays': retentionDays,
+        'demoMode': demoMode,
+        'connectionMode': connectionMode.name,
+        'host': host,
+        'port': port,
+      };
+
   SettingsState copyWith({
     Thresholds? thresholds,
     int? countdownSeconds,
@@ -71,8 +110,18 @@ class SettingsState {
 }
 
 class SettingsNotifier extends Notifier<SettingsState> {
+  static const _file = 'settings.json';
+
   @override
-  SettingsState build() => const SettingsState();
+  SettingsState build() {
+    final store = ref.watch(localStoreProvider);
+    listenSelf((previous, next) {
+      if (previous != null) store?.write(_file, next.toJson());
+    });
+    return store?.read(
+            _file, (j) => SettingsState.fromJson(j as Map<String, dynamic>)) ??
+        const SettingsState();
+  }
 
   void update(SettingsState Function(SettingsState s) change) => state = change(state);
 

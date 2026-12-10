@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/constants/app_strings.dart';
 import '../core/constants/sensor_config.dart';
+import '../data/local/local_store.dart';
 import '../data/models/alert_event.dart';
 import '../data/models/risk_assessment.dart';
 import '../data/models/vitals_packet.dart';
@@ -19,7 +20,12 @@ import 'settings_providers.dart';
 import 'vitals_providers.dart';
 
 final alertRepositoryProvider = Provider<InMemoryAlertRepository>((ref) {
-  return InMemoryAlertRepository()..seedDemo(DateTime.now());
+  final repo = InMemoryAlertRepository(
+    store: ref.watch(localStoreProvider),
+    demo: ref.read(settingsProvider).demoMode,
+  )..seedDemo(DateTime.now());
+  ref.listen(settingsProvider.select((s) => s.demoMode), (_, demo) => repo.setDemo(demo));
+  return repo;
 });
 
 final alarmServiceProvider = Provider<AlarmService>((ref) {
@@ -33,7 +39,10 @@ final dispatcherProvider = Provider<EmergencyDispatcher>((ref) => EmergencyDispa
 /// All recorded alert events, newest first.
 class AlertHistoryNotifier extends Notifier<List<AlertEvent>> {
   @override
-  List<AlertEvent> build() => ref.read(alertRepositoryProvider).all();
+  List<AlertEvent> build() {
+    final demo = ref.watch(settingsProvider.select((s) => s.demoMode));
+    return (ref.read(alertRepositoryProvider)..setDemo(demo)).all();
+  }
 
   void add(AlertEvent e) {
     ref.read(alertRepositoryProvider).add(e);
